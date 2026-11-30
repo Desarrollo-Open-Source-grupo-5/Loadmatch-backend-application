@@ -34,6 +34,12 @@ public class LoadRequestRepositoryImpl implements LoadRequestRepository {
     }
 
     @Override
+    public Optional<LoadRequest> findByIdForUpdate(LoadRequestId id) {
+        return loadRequestPersistenceRepository.findByIdForUpdate(id.loadRequestId())
+                .map(LoadRequestPersistenceAssembler::toDomainFromPersistence);
+    }
+
+    @Override
     public List<LoadRequest> findByShipperId(ShipperId shipperId) {
         return loadRequestPersistenceRepository.findByShipperIdOrderByCreatedAtDesc(shipperId.shipperId()).stream()
                 .map(LoadRequestPersistenceAssembler::toDomainFromPersistence)

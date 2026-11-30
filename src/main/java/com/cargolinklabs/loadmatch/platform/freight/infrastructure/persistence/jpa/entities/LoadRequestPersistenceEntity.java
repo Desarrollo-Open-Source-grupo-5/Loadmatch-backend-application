@@ -85,4 +85,7 @@ public class LoadRequestPersistenceEntity extends AuditableAbstractPersistenceEn
 
     @Column(nullable = false)
     private boolean urgent;
+
+    @Column(length = 200)
+    private String cancellationReason;
 }

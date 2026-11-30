@@ -36,6 +36,7 @@ public final class LoadRequestResourceFromEntityAssembler {
                 loadRequest.getStatus().name(),
                 loadRequest.getPickupAt(),
                 loadRequest.getPublishedAt(),
-                loadRequest.isUrgent());
+                loadRequest.isUrgent(),
+                loadRequest.getCancellationReason());
     }
 }

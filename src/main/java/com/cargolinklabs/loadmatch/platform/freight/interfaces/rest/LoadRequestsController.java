@@ -21,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
@@ -53,6 +54,18 @@ public class LoadRequestsController {
                 result,
                 LoadRequestResourceFromEntityAssembler::toResourceFromEntity,
                 HttpStatus.CREATED);
+    }
+
+    @PutMapping("/{loadRequestId}")
+    @Operation(summary = "Edit or cancel a published load request owned by the signed-in shipper")
+    public ResponseEntity<?> updateLoadRequest(@PathVariable UUID loadRequestId,
+                                               @Valid @RequestBody CreateLoadRequestResource resource,
+                                               Principal principal) {
+        var result = loadRequestCommandService.updatePublished(new LoadRequestId(loadRequestId),
+                CreateLoadRequestCommandFromResourceAssembler.toCommandFromResource(resource),
+                resource.status(), resource.cancellationReason(), principal.getName());
+        return ResponseEntityAssembler.toResponseEntityFromResult(result,
+                LoadRequestResourceFromEntityAssembler::toResourceFromEntity, HttpStatus.OK);
     }
 
     @GetMapping("/{loadRequestId}")

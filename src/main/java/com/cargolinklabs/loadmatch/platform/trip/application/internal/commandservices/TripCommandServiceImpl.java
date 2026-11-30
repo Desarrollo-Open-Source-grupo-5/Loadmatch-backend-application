@@ -72,7 +72,7 @@ public class TripCommandServiceImpl implements TripCommandService {
                     "The carrier must complete document validation before accepting trips"));
         }
         var loadRequestId = new LoadRequestId(command.loadRequestId());
-        if (!externalFreightService.isLoadRequestAvailable(loadRequestId)) {
+        if (!externalFreightService.markLoadRequestAsAssigned(loadRequestId)) {
             return Result.failure(ApplicationError.conflict("Load_Request",
                     "The load request %s is no longer available".formatted(command.loadRequestId())));
         }
@@ -83,7 +83,6 @@ public class TripCommandServiceImpl implements TripCommandService {
         var trip = new Trip(loadRequestId, shipperId.get(), carrierId, new VehicleId(command.vehicleId()));
         trip.onCreated();
         var savedTrip = tripRepository.save(trip);
-        externalFreightService.markLoadRequestAsAssigned(loadRequestId);
         return Result.success(savedTrip);
     }
 

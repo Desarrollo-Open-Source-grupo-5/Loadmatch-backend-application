@@ -6,6 +6,7 @@ import com.cargolinklabs.loadmatch.platform.shared.domain.model.aggregates.Abstr
 import lombok.Getter;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 /**
  * Load request aggregate root
@@ -16,6 +17,9 @@ import java.time.LocalDateTime;
  */
 @Getter
 public class LoadRequest extends AbstractDomainAggregateRoot<LoadRequest> {
+    // Pickup times in the public API are local times at the Peruvian origin.
+    private static final ZoneId PICKUP_ZONE = ZoneId.of("America/Lima");
+
     private LoadRequestId id;
     private ShipperId shipperId;
     private VehicleTypeId vehicleTypeId;
@@ -28,10 +32,35 @@ public class LoadRequest extends AbstractDomainAggregateRoot<LoadRequest> {
     private LocalDateTime pickupAt;
     private LocalDateTime publishedAt;
     private boolean urgent;
+    private String cancellationReason;
 
     public LoadRequest(ShipperId shipperId, VehicleTypeId vehicleTypeId, Route route, double weightKg,
                        Dimensions dimensions, String cargoType, Money offeredRate, LocalDateTime pickupAt) {
-        if (shipperId == null || vehicleTypeId == null || route == null || dimensions == null || offeredRate == null) {
+        if (shipperId == null) throw new IllegalArgumentException("Shipper is required");
+        this.id = new LoadRequestId();
+        this.shipperId = shipperId;
+        this.status = LoadRequestStatus.DRAFT;
+        setDetails(vehicleTypeId, route, weightKg, dimensions, cargoType, offeredRate, pickupAt);
+    }
+
+    public void revise(VehicleTypeId vehicleTypeId, Route route, double weightKg, Dimensions dimensions,
+                       String cargoType, Money offeredRate, LocalDateTime pickupAt) {
+        ensureStatus(LoadRequestStatus.PUBLISHED, "edited");
+        setDetails(vehicleTypeId, route, weightKg, dimensions, cargoType, offeredRate, pickupAt);
+    }
+
+    public void cancel(String reason) {
+        ensureStatus(LoadRequestStatus.PUBLISHED, "cancelled");
+        if (reason == null || reason.isBlank() || reason.trim().length() > 200) {
+            throw new IllegalArgumentException("A cancellation reason of up to 200 characters is required");
+        }
+        this.cancellationReason = reason.trim();
+        this.status = LoadRequestStatus.CANCELLED;
+    }
+
+    private void setDetails(VehicleTypeId vehicleTypeId, Route route, double weightKg, Dimensions dimensions,
+                            String cargoType, Money offeredRate, LocalDateTime pickupAt) {
+        if (vehicleTypeId == null || route == null || dimensions == null || offeredRate == null) {
             throw new IllegalArgumentException("Shipper, vehicle type, route, dimensions and rate are required");
         }
         if (weightKg <= 0) {
@@ -40,11 +69,9 @@ public class LoadRequest extends AbstractDomainAggregateRoot<LoadRequest> {
         if (cargoType == null || cargoType.isBlank()) {
             throw new IllegalArgumentException("Cargo type cannot be null or blank");
         }
-        if (pickupAt == null || !pickupAt.isAfter(LocalDateTime.now())) {
+        if (pickupAt == null || !pickupAt.isAfter(LocalDateTime.now(PICKUP_ZONE))) {
             throw new IllegalArgumentException("Pickup date must be in the future");
         }
-        this.id = new LoadRequestId();
-        this.shipperId = shipperId;
         this.vehicleTypeId = vehicleTypeId;
         this.route = route;
         this.weightKg = weightKg;
@@ -52,8 +79,6 @@ public class LoadRequest extends AbstractDomainAggregateRoot<LoadRequest> {
         this.cargoType = cargoType.trim();
         this.offeredRate = offeredRate;
         this.pickupAt = pickupAt;
-        this.status = LoadRequestStatus.DRAFT;
-        this.urgent = false;
     }
 
     private LoadRequest() {
@@ -65,7 +90,7 @@ public class LoadRequest extends AbstractDomainAggregateRoot<LoadRequest> {
     public static LoadRequest reconstitute(LoadRequestId id, ShipperId shipperId, VehicleTypeId vehicleTypeId,
                                            Route route, double weightKg, Dimensions dimensions, String cargoType,
                                            Money offeredRate, LoadRequestStatus status, LocalDateTime pickupAt,
-                                           LocalDateTime publishedAt, boolean urgent) {
+                                           LocalDateTime publishedAt, boolean urgent, String cancellationReason) {
         var loadRequest = new LoadRequest();
         loadRequest.id = id;
         loadRequest.shipperId = shipperId;
@@ -79,6 +104,7 @@ public class LoadRequest extends AbstractDomainAggregateRoot<LoadRequest> {
         loadRequest.pickupAt = pickupAt;
         loadRequest.publishedAt = publishedAt;
         loadRequest.urgent = urgent;
+        loadRequest.cancellationReason = cancellationReason;
         return loadRequest;
     }
 

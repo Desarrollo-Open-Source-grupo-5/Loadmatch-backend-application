@@ -1,5 +1,6 @@
 package com.cargolinklabs.loadmatch.platform.freight.interfaces.rest.resources;
 
+import com.cargolinklabs.loadmatch.platform.freight.domain.model.valueobjects.LoadRequestStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -9,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
- * Load request creation resource
+ * Writable load details. Status and cancellation reason apply only when updating a published load.
  */
 public record CreateLoadRequestResource(
         @NotNull(message = "{validation.not-blank}") UUID shipperId,
@@ -28,5 +29,7 @@ public record CreateLoadRequestResource(
         @NotNull(message = "{validation.not-blank}") @Positive Double heightM,
         @NotBlank(message = "{validation.not-blank}") String cargoType,
         @NotNull(message = "{validation.not-blank}") @Positive BigDecimal offeredRateAmount,
-        @NotNull(message = "{validation.not-blank}") LocalDateTime pickupAt) {
+        @NotNull(message = "{validation.not-blank}") LocalDateTime pickupAt,
+        LoadRequestStatus status,
+        String cancellationReason) {
 }
