@@ -19,6 +19,7 @@ This document maintains Architecture Decision Records (ADRs) for the **LoadMatch
 - [ADR-011: Virtual Threads and Concurrency Optimization via Project Loom](#adr-011-virtual-threads-and-concurrency-optimization-via-project-loom)
 - [ADR-012: PostgreSQL as Relational Database](#adr-012-postgresql-as-relational-database)
 - [ADR-013: Containerized Deployment on Render](#adr-013-containerized-deployment-on-render)
+- [ADR-014: Carrier Document Validation and Automatic Enablement](#adr-014-carrier-document-validation-and-automatic-enablement)
 
 ---
 
@@ -285,3 +286,23 @@ The Web Services must be publicly deployed so the LoadMatch web application can 
 ### Consequences
 - **Positive**: Reproducible builds, environment parity, and managed hosting without server administration.
 - **Negative**: On the free plan the service sleeps after a period of inactivity, so the first request after idle time is slow, and the free PostgreSQL instance has a limited lifetime.
+
+---
+
+## ADR-014: Carrier Document Validation and Automatic Enablement
+
+### Status
+Accepted
+
+### Context
+A carrier must provide a driver's license, SOAT insurance, and a vehicle registration card before accepting a load. Documents owns the submitted evidence, Fleet owns vehicle registrations, and Profiles owns the carrier's enablement status. The release uses the carrier's declared document dates and Fleet records for validation. Verification against Peru's MTC registry remains outside the scope of this release.
+
+### Decision
+1. Accept PDF, JPEG, and PNG uploads as Base64 in `POST /api/v1/documents`. `FileStorageService` decodes the file, enforces a limit of 5 MiB (5,242,880 bytes), and checks that the file signature matches the declared media type. Store the metadata in `documents.carrier_documents` and the decoded bytes in a PostgreSQL `bytea` column in `documents.document_files`. The owner can download the evidence through `GET /api/v1/documents/{documentId}/file`.
+2. Require an expiration date for the driver's license and SOAT. Reject a document if a supplied date is in the past. For SOAT and vehicle registration, use `FleetContextFacade.hasActivePlate` to confirm that the plate belongs to an active vehicle registered to the carrier. Record the reason when a document fails a business rule.
+3. At upload time, evaluate the latest submission for each mandatory document type. Profiles handles `DocumentValidatedEvent` and enables the carrier when all three are approved and current. This replaces the manual `POST /api/v1/carriers/{carrierId}/enablement` endpoint.
+4. When a carrier accepts a load through `POST /api/v1/trips`, Trip checks ownership and enablement with Profiles. A carrier whose profile is still disabled receives `403 Forbidden`.
+
+### Consequences
+- Document status can be listed without loading file contents. Keeping the evidence in PostgreSQL also increases database and backup size with each upload.
+- Clients can rely on a single trip acceptance rule. A carrier who completes the required documents can accept a load without an additional enablement request.
