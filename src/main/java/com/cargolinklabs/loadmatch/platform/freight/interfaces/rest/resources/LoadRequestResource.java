@@ -29,5 +29,6 @@ public record LoadRequestResource(
         String status,
         LocalDateTime pickupAt,
         LocalDateTime publishedAt,
-        boolean urgent) {
+        boolean urgent,
+        String cancellationReason) {
 }

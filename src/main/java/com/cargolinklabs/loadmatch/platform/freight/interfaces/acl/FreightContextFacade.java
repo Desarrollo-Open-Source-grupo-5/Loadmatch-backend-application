@@ -1,5 +1,6 @@
 package com.cargolinklabs.loadmatch.platform.freight.interfaces.acl;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,6 +28,8 @@ public interface FreightContextFacade {
      * @return the identifier of the shipper that published the load request
      */
     Optional<UUID> fetchShipperIdByLoadRequestId(UUID loadRequestId);
+
+    Optional<BigDecimal> fetchOfferedRate(UUID loadRequestId);
 
     /**
      * @param loadRequestId the load request identifier

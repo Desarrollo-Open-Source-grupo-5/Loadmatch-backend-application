@@ -39,6 +39,7 @@ public final class LoadRequestPersistenceAssembler {
         entity.setPickupAt(loadRequest.getPickupAt());
         entity.setPublishedAt(loadRequest.getPublishedAt());
         entity.setUrgent(loadRequest.isUrgent());
+        entity.setCancellationReason(loadRequest.getCancellationReason());
         return entity;
     }
 
@@ -60,6 +61,6 @@ public final class LoadRequestPersistenceAssembler {
                 entity.getStatus(),
                 entity.getPickupAt(),
                 entity.getPublishedAt(),
-                entity.isUrgent());
+                entity.isUrgent(), entity.getCancellationReason());
     }
 }

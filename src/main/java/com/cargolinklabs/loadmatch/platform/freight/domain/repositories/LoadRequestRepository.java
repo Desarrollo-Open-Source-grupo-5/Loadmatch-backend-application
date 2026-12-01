@@ -13,6 +13,8 @@ import java.util.Optional;
 public interface LoadRequestRepository {
     Optional<LoadRequest> findById(LoadRequestId id);
 
+    Optional<LoadRequest> findByIdForUpdate(LoadRequestId id);
+
     List<LoadRequest> findByShipperId(ShipperId shipperId);
 
     List<LoadRequest> findPublished();

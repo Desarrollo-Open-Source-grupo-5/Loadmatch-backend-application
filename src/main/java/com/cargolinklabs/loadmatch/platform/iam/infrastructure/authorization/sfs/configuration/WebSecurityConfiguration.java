@@ -72,6 +72,7 @@ public class WebSecurityConfiguration {
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
                         // Shipper operations
                         .requestMatchers(HttpMethod.POST, "/api/v1/load-requests").hasRole(SHIPPER)
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/load-requests/*").hasRole(SHIPPER)
                         .requestMatchers(HttpMethod.PUT, "/api/v1/shippers/**").hasRole(SHIPPER)
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/trips/*/delivery-confirmation",

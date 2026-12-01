@@ -128,8 +128,11 @@ public class Payment extends AbstractDomainAggregateRoot<Payment> {
     /**
      * Enables a rejected payment again so the shipper can retry with another instrument
      */
-    public void retry() {
+    public void retry(Money agreedAmount, BigDecimal platformFeeRate) {
         ensureStatus(PaymentStatus.REJECTED, PaymentStatus.ENABLED);
+        this.totalAmount = agreedAmount;
+        this.platformFee = calculateFee(agreedAmount, platformFeeRate);
+        this.payoutAmount = agreedAmount.subtract(platformFee);
         this.errorCode = null;
         this.processedAt = null;
         this.status = PaymentStatus.ENABLED;
