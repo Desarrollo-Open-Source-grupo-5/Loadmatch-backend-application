@@ -10,6 +10,7 @@ import com.cargolinklabs.loadmatch.platform.payment.domain.repositories.PaymentR
 import com.cargolinklabs.loadmatch.platform.payment.domain.services.PaymentGatewayService;
 import com.cargolinklabs.loadmatch.platform.shared.application.result.ApplicationError;
 import com.cargolinklabs.loadmatch.platform.shared.application.result.Result;
+import com.cargolinklabs.loadmatch.platform.freight.interfaces.acl.FreightContextFacade;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -26,17 +27,19 @@ public class PaymentCommandServiceImpl implements PaymentCommandService {
     private final PaymentGatewayService paymentGatewayService;
     private final ExternalTripService externalTripService;
     private final ExternalProfilesService externalProfilesService;
+    private final FreightContextFacade freight;
     private final BigDecimal platformFeeRate;
 
     public PaymentCommandServiceImpl(PaymentRepository paymentRepository, PaymentGatewayService paymentGatewayService,
                                      ExternalTripService externalTripService,
-                                     ExternalProfilesService externalProfilesService,
+                                     ExternalProfilesService externalProfilesService, FreightContextFacade freight,
                                      @Value("${payment.platform-fee-rate:0.10}") BigDecimal platformFeeRate) {
         this.paymentRepository = paymentRepository;
         this.paymentGatewayService = paymentGatewayService;
         this.externalTripService = externalTripService;
         this.externalProfilesService = externalProfilesService;
         this.platformFeeRate = platformFeeRate;
+        this.freight = freight;
     }
 
     @Override
@@ -56,20 +59,20 @@ public class PaymentCommandServiceImpl implements PaymentCommandService {
             return Result.failure(ApplicationError.conflict("Payment",
                     "The trip already has a %s payment".formatted(existing.get().getStatus())));
         }
-        var payment = existing.map(this::retried).orElseGet(() -> new Payment(tripId,
+        var rate = freight.fetchOfferedRate(trip.get().loadRequestId());
+        if (rate.isEmpty() || rate.get().compareTo(command.totalAmount()) != 0) {
+            return Result.failure(ApplicationError.validationError("totalAmount", "The amount must match the agreed freight rate"));
+        }
+        var agreedAmount = Money.ofSoles(rate.get());
+        var payment = existing.orElseGet(() -> new Payment(tripId,
                 new ShipperId(trip.get().shipperId()), new CarrierId(trip.get().carrierId()),
-                Money.ofSoles(command.totalAmount()), platformFeeRate));
+                agreedAmount, platformFeeRate));
+        if (existing.isPresent()) {
+            payment.retry(agreedAmount, platformFeeRate);
+        }
         return Result.success(paymentRepository.save(charge(payment, command)));
     }
 
-    /**
-     * Enables a rejected payment again so the shipper can retry with another instrument (US20, scenario 2).
-     * The retry charges the total amount registered in the first attempt.
-     */
-    private Payment retried(Payment payment) {
-        payment.retry();
-        return payment;
-    }
 
     private Payment charge(Payment payment, CreatePaymentCommand command) {
         var token = new PaymentToken(command.paymentToken());

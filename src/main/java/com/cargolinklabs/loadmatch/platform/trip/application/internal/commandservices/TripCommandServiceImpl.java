@@ -17,7 +17,6 @@ import com.cargolinklabs.loadmatch.platform.trip.domain.model.valueobjects.Carri
 import com.cargolinklabs.loadmatch.platform.trip.domain.model.valueobjects.IncidentEvidence;
 import com.cargolinklabs.loadmatch.platform.trip.domain.model.valueobjects.LoadRequestId;
 import com.cargolinklabs.loadmatch.platform.trip.domain.model.valueobjects.TripId;
-import com.cargolinklabs.loadmatch.platform.trip.domain.model.valueobjects.TripStatus;
 import com.cargolinklabs.loadmatch.platform.trip.domain.model.valueobjects.VehicleId;
 import com.cargolinklabs.loadmatch.platform.trip.domain.repositories.TripRepository;
 import com.cargolinklabs.loadmatch.platform.trip.domain.services.EvidenceStorageService;
@@ -98,14 +97,17 @@ public class TripCommandServiceImpl implements TripCommandService {
         } catch (IllegalStateException e) {
             return Result.failure(ApplicationError.businessRuleViolation("trip-status-transition", e.getMessage()));
         }
-        var savedTrip = tripRepository.save(trip.get());
-        if (command.status() == TripStatus.CARGO_PICKED_UP) {
-            externalFreightService.markLoadRequestInTransit(savedTrip.getLoadRequestId());
+        var loadId = trip.get().getLoadRequestId();
+        boolean loadUpdated = switch (command.status()) {
+            case CARGO_PICKED_UP, IN_TRANSIT -> externalFreightService.markLoadRequestInTransit(loadId);
+            case DELIVERED -> externalFreightService.markLoadRequestAsDelivered(loadId);
+            default -> true;
+        };
+        if (!loadUpdated) {
+            return Result.failure(ApplicationError.conflict("Load_Request",
+                    "The load request cannot be updated to reflect the trip status"));
         }
-        if (command.status() == TripStatus.DELIVERED) {
-            externalFreightService.markLoadRequestAsDelivered(savedTrip.getLoadRequestId());
-        }
-        return Result.success(savedTrip);
+        return Result.success(tripRepository.save(trip.get()));
     }
 
     @Override

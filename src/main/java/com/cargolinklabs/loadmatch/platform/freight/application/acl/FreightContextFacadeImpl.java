@@ -12,6 +12,7 @@ import com.cargolinklabs.loadmatch.platform.freight.interfaces.acl.FreightContex
 import com.cargolinklabs.loadmatch.platform.freight.interfaces.acl.PublishedLoadRequestSnapshot;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -45,6 +46,11 @@ public class FreightContextFacadeImpl implements FreightContextFacade {
     @Override
     public Optional<UUID> fetchShipperIdByLoadRequestId(UUID loadRequestId) {
         return findById(loadRequestId).map(loadRequest -> loadRequest.getShipperId().shipperId());
+    }
+
+    @Override
+    public Optional<BigDecimal> fetchOfferedRate(UUID loadRequestId) {
+        return findById(loadRequestId).map(load -> load.getOfferedRate().amount());
     }
 
     @Override

@@ -92,19 +92,31 @@ public class LoadRequestCommandServiceImpl implements LoadRequestCommandService 
             return Result.failure(ApplicationError.notFound(
                     "Load_Request", command.loadRequestId().loadRequestId().toString()));
         }
+        var load = loadRequest.get();
+        var target = command.targetStatus();
+        if (load.getStatus() == target
+                && (target == LoadRequestStatus.IN_TRANSIT || target == LoadRequestStatus.DELIVERED)) {
+            return Result.success(load);
+        }
         try {
-            switch (command.targetStatus()) {
-                case ASSIGNED -> loadRequest.get().markAsAssigned();
-                case IN_TRANSIT -> loadRequest.get().markInTransit();
-                case DELIVERED -> loadRequest.get().markAsDelivered();
+            switch (target) {
+                case ASSIGNED -> load.markAsAssigned();
+                case IN_TRANSIT -> load.markInTransit();
+                case DELIVERED -> {
+                    // A delayed trip may deliver without a separate pickup or in-transit update.
+                    if (load.getStatus() == LoadRequestStatus.ASSIGNED) {
+                        load.markInTransit();
+                    }
+                    load.markAsDelivered();
+                }
                 default -> {
                     return Result.failure(ApplicationError.validationError(
-                            "targetStatus", "Status %s cannot be set from another context".formatted(command.targetStatus())));
+                            "targetStatus", "Status %s cannot be set from another context".formatted(target)));
                 }
             }
         } catch (IllegalStateException e) {
             return Result.failure(ApplicationError.businessRuleViolation("load-request-status", e.getMessage()));
         }
-        return Result.success(loadRequestRepository.save(loadRequest.get()));
+        return Result.success(loadRequestRepository.save(load));
     }
 }
